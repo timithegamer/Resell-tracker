@@ -2,11 +2,13 @@
 
 import { EXPENSE_CATEGORIES, ONLINE_PLATFORMS, DAC7, profitOf, costOf, fmtMoney, ageDays, isSold } from './shared.js';
 import { state, haulById, createExpense, deleteExpense } from './store.js';
-import { $, $$, esc, toast, parseMoney, today, fmtDate, options, profitClass, guard, confirmDialog } from './ui.js';
+import { $, $$, esc, toast, parseMoney, MONEY_PH, today, fmtDate, options, profitClass, guard, confirmDialog } from './ui.js';
+import { t, locale } from './i18n.js';
 import { refresh } from './app.js';
 
-const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
-const MONTHS_LONG = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const monthNames = (style) => Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(locale, { month: style, timeZone: 'UTC' }).format(new Date(Date.UTC(2026, i, 1))).replace('.', ''));
+const MONTHS = monthNames('short');
+const MONTHS_LONG = monthNames('long');
 
 let period = String(new Date().getFullYear()); // Jahr oder 'alle'
 let showTable = false;
@@ -30,37 +32,37 @@ export function renderStats(main) {
 
   main.innerHTML = `
     <section class="stats-head">
-      <h2>Auswertung</h2>
+      <h2>${t('Auswertung')}</h2>
       <div class="seg small-seg" role="tablist">
         ${[...years].sort().reverse().map((y) => `<button data-period="${y}" class="${period === y ? 'active' : ''}">${y}</button>`).join('')}
-        <button data-period="alle" class="${period === 'alle' ? 'active' : ''}">Alle</button>
+        <button data-period="alle" class="${period === 'alle' ? 'active' : ''}">${t('Alle')}</button>
       </div>
     </section>
     <section class="hero">
-      <span>Gewinn nach Nebenkosten ${period === 'alle' ? 'gesamt' : period}</span>
+      <span>${t('Gewinn nach Nebenkosten {p}', { p: period === 'alle' ? t('gesamt') : period })}</span>
       <strong class="${profitClass(net)}">${fmtMoney(net)}</strong>
-      <small>${fmtMoney(profit)} Gewinn aus Verkäufen − ${fmtMoney(extra)} Nebenkosten</small>
+      <small>${t('{a} Gewinn aus Verkäufen − {b} Nebenkosten', { a: fmtMoney(profit), b: fmtMoney(extra) })}</small>
     </section>
     <section class="stats">
-      <div class="stat"><span>Verkäufe</span><strong>${sold.length}</strong><small>Umsatz ${fmtMoney(revenue)}</small></div>
-      <div class="stat"><span>Gewinn aus Verkäufen</span><strong class="${profitClass(profit)}">${fmtMoney(profit)}</strong>
-        <small>${sold.length ? `Ø ${fmtMoney(Math.round(profit / sold.length))} pro Artikel` : '–'}</small></div>
-      <div class="stat"><span>Nebenkosten</span><strong>${fmtMoney(extra)}</strong><small>${expenses.length} ${expenses.length === 1 ? 'Eintrag' : 'Einträge'}</small></div>
-      <div class="stat"><span>Ø Tage bis Verkauf</span><strong>${avgDays ?? '–'}</strong><small>ab Einkauf</small></div>
+      <div class="stat"><span>${t('Verkäufe')}</span><strong>${sold.length}</strong><small>${t('Umsatz {v}', { v: fmtMoney(revenue) })}</small></div>
+      <div class="stat"><span>${t('Gewinn aus Verkäufen')}</span><strong class="${profitClass(profit)}">${fmtMoney(profit)}</strong>
+        <small>${sold.length ? t('Ø {v} pro Artikel', { v: fmtMoney(Math.round(profit / sold.length)) }) : '–'}</small></div>
+      <div class="stat"><span>${t('Nebenkosten')}</span><strong>${fmtMoney(extra)}</strong><small>${expenses.length === 1 ? t('1 Eintrag') : t('{n} Einträge', { n: expenses.length })}</small></div>
+      <div class="stat"><span>${t('Ø Tage bis Verkauf')}</span><strong>${avgDays ?? '–'}</strong><small>${t('ab Einkauf')}</small></div>
     </section>
 
     <section class="panel">
       <div class="panel-head">
-        <div><h3>Gewinn pro Monat</h3><p class="muted small">${period === 'alle' ? 'Letzte 12 Monate' : period} · nach Verkaufsdatum · rot = Minus-Monat</p></div>
-        <button class="btn small ghost" id="toggle-table">${showTable ? 'Diagramm' : 'Tabelle'}</button>
+        <div><h3>${t('Gewinn pro Monat')}</h3><p class="muted small">${period === 'alle' ? t('Letzte 12 Monate') : period} · ${t('nach Verkaufsdatum · rot = Minus-Monat')}</p></div>
+        <button class="btn small ghost" id="toggle-table">${showTable ? t('Diagramm') : t('Tabelle')}</button>
       </div>
       <div id="month-chart" class="chart"></div>
     </section>
 
     <div class="breakdowns">
-      ${breakdownPanel('Nach Einkaufsquelle', 'Wo sich das Einkaufen lohnt', group(sold, sourceOf))}
-      ${breakdownPanel('Nach Plattform', 'Wo du am besten verkaufst', group(sold, (a) => a.sale_platform || 'ohne Angabe'))}
-      ${breakdownPanel('Nach Kategorie', 'Was am meisten bringt', group(sold, (a) => a.category))}
+      ${breakdownPanel(t('Nach Einkaufsquelle'), t('Wo sich das Einkaufen lohnt'), group(sold, sourceOf))}
+      ${breakdownPanel(t('Nach Plattform'), t('Wo du am besten verkaufst'), group(sold, (a) => (a.sale_platform ? t(a.sale_platform) : t('ohne Angabe'))))}
+      ${breakdownPanel(t('Nach Kategorie'), t('Was am meisten bringt'), group(sold, (a) => t(a.category)))}
     </div>
 
     ${dac7Panel()}
@@ -76,8 +78,8 @@ const sum = (list, fn) => list.reduce((s, x) => s + (fn(x) || 0), 0);
 
 function sourceOf(a) {
   const h = a.haul_id ? haulById(a.haul_id) : null;
-  if (!h) return 'Einzelkäufe';
-  return h.source || 'Hauls ohne Quelle';
+  if (!h) return t('Einzelkäufe');
+  return h.source || t('Hauls ohne Quelle');
 }
 
 function group(sold, keyFn) {
@@ -96,13 +98,13 @@ function group(sold, keyFn) {
 function breakdownPanel(title, sub, rows) {
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.profit)));
   return `<section class="panel">
-    <h3>${title}</h3><p class="muted small">${sub} · Gewinn und Rendite (ROI) der verkauften Artikel</p>
+    <h3>${title}</h3><p class="muted small">${sub} · ${t('Gewinn und Rendite (ROI) der verkauften Artikel')}</p>
     ${rows.length ? `<div class="barlist">${rows.map((r) => `
       <div class="bl-row">
         <span class="bl-label">${esc(r.key)}</span>
         <span class="bl-track"><i class="${r.profit < 0 ? 'neg' : ''}" style="width:${Math.max(1, (Math.abs(r.profit) / max) * 100)}%"></i></span>
         <span class="bl-value"><b>${fmtMoney(r.profit)}</b><small>${r.count}× · ROI ${r.cost ? Math.round((r.profit / r.cost) * 100) + ' %' : '–'}</small></span>
-      </div>`).join('')}</div>` : '<p class="muted">Noch keine Verkäufe in diesem Zeitraum.</p>'}
+      </div>`).join('')}</div>` : `<p class="muted">${t('Noch keine Verkäufe in diesem Zeitraum.')}</p>`}
   </section>`;
 }
 
@@ -140,13 +142,13 @@ const monthName = (key, long = false) => {
 
 function renderMonthChart(el, data) {
   if (showTable) {
-    el.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>Monat</th><th>Verkäufe</th><th>Umsatz</th><th>Gewinn</th><th>Nebenkosten</th></tr></thead>
+    el.innerHTML = `<div class="table-wrap"><table class="data-table"><thead><tr><th>${t('Monat')}</th><th>${t('Verkäufe')}</th><th>${t('Umsatz')}</th><th>${t('Gewinn')}</th><th>${t('Nebenkosten')}</th></tr></thead>
       <tbody>${data.map((d) => `<tr><td>${monthName(d.key, true)}</td><td>${d.count}</td><td>${fmtMoney(d.revenue)}</td>
         <td class="${profitClass(d.profit)}">${fmtMoney(d.profit)}</td><td>${fmtMoney(d.extra)}</td></tr>`).join('')}</tbody></table></div>`;
     return;
   }
   if (!data.some((d) => d.count)) {
-    el.innerHTML = '<p class="muted chart-empty">Noch keine Verkäufe in diesem Zeitraum.</p>';
+    el.innerHTML = `<p class="muted chart-empty">${t('Noch keine Verkäufe in diesem Zeitraum.')}</p>`;
     return;
   }
   const W = Math.max(260, el.clientWidth || 600);
@@ -181,7 +183,7 @@ function renderMonthChart(el, data) {
       <rect x="${pad.l + band * i}" y="${pad.t}" width="${band}" height="${H - pad.t - pad.b}" class="hit" data-i="${i}"/>`;
   }).join('');
 
-  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Gewinn pro Monat">
+  el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${t('Gewinn pro Monat')}">
     ${ticks.map((v) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}" class="${v === 0 ? 'axis0' : 'grid'}"/>
       <text x="${pad.l - 8}" y="${y(v) + 4}" class="y-label" text-anchor="end">${shortMoney(v)}</text>`).join('')}
     ${bars}
@@ -191,7 +193,7 @@ function renderMonthChart(el, data) {
   $$('.hit', el).forEach((r) => {
     const show = () => {
       const d = data[Number(r.dataset.i)];
-      tip.innerHTML = `<b>${monthName(d.key, true)}</b><br>Gewinn <b>${fmtMoney(d.profit)}</b><br>${d.count} ${d.count === 1 ? 'Verkauf' : 'Verkäufe'} · Umsatz ${fmtMoney(d.revenue)}${d.extra ? `<br>Nebenkosten ${fmtMoney(d.extra)}` : ''}`;
+      tip.innerHTML = `<b>${monthName(d.key, true)}</b><br>${t('Gewinn')} <b>${fmtMoney(d.profit)}</b><br>${d.count === 1 ? t('1 Verkauf') : t('{n} Verkäufe', { n: d.count })} · ${t('Umsatz {v}', { v: fmtMoney(d.revenue) })}${d.extra ? `<br>${t('Nebenkosten')} ${fmtMoney(d.extra)}` : ''}`;
       tip.hidden = false;
       const bx = Number(r.getAttribute('x')) + Number(r.getAttribute('width')) / 2;
       tip.style.left = `${Math.min(Math.max(bx, 80), W - 80)}px`;
@@ -219,8 +221,8 @@ function niceStep(raw) {
 
 function shortMoney(c) {
   const e = c / 100;
-  if (Math.abs(e) >= 1000) return `${(e / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })}k €`;
-  return `${Math.round(e).toLocaleString('de-DE')} €`;
+  if (Math.abs(e) >= 1000) return `${(e / 1000).toLocaleString(locale, { maximumFractionDigits: 1 })}k €`;
+  return `${Math.round(e).toLocaleString(locale)} €`;
 }
 
 // ---------------------------------------------------------------- DAC7
@@ -234,21 +236,19 @@ function dac7Panel() {
     const pct = Math.max(count / DAC7.sales, revenue / DAC7.revenue);
     return { p, count, revenue, pct };
   }).filter((r) => r.count > 0).sort((a, b) => b.pct - a.pct);
-  const status = (pct) => (pct >= 1 ? ['serious', '●', 'Wird gemeldet'] : pct >= 0.8 ? ['warning', '▲', 'Bald erreicht'] : ['good', '✓', 'Unter der Grenze']);
+  const status = (pct) => (pct >= 1 ? ['serious', '●', t('Wird gemeldet')] : pct >= 0.8 ? ['warning', '▲', t('Bald erreicht')] : ['good', '✓', t('Unter der Grenze')]);
   return `<section class="panel">
-    <h3>DAC7-Meldegrenze ${year}</h3>
-    <p class="muted small">Plattformen melden Verkäufer ans Finanzamt, sobald sie <b>pro Plattform und Jahr</b> 30 Verkäufe
-      <b>oder</b> 2.000 € Umsatz erreichen. Gemeldet heißt nicht automatisch steuerpflichtig. Wer regelmäßig einkauft, um weiterzuverkaufen,
-      ist aber schnell gewerblich. Im Zweifel mit Steuerberater oder Finanzamt klären.</p>
+    <h3>${t('DAC7-Meldegrenze {y}', { y: year })}</h3>
+    <p class="muted small">${t('Plattformen melden Verkäufer ans Finanzamt, sobald sie <b>pro Plattform und Jahr</b> 30 Verkäufe <b>oder</b> 2.000 € Umsatz erreichen. Gemeldet heißt nicht automatisch steuerpflichtig. Wer regelmäßig einkauft, um weiterzuverkaufen, ist aber schnell gewerblich. Im Zweifel mit Steuerberater oder Finanzamt klären.')}</p>
     ${rows.length ? `<div class="dac7">${rows.map((r) => {
       const [cls, icon, label] = status(r.pct);
       return `<div class="dac7-row">
         <b>${esc(r.p)}</b>
         <div class="meter"><i class="${cls}" style="width:${Math.min(100, r.pct * 100)}%"></i></div>
-        <span class="small">${r.count}/${DAC7.sales} Verkäufe · ${fmtMoney(r.revenue)}/${fmtMoney(DAC7.revenue)}</span>
+        <span class="small">${t('{a}/{b} Verkäufe', { a: r.count, b: DAC7.sales })} · ${fmtMoney(r.revenue)}/${fmtMoney(DAC7.revenue)}</span>
         <span class="status ${cls}">${icon} ${label}</span>
       </div>`;
-    }).join('')}</div>` : `<p class="muted">Noch keine Online-Verkäufe in ${year}.</p>`}
+    }).join('')}</div>` : `<p class="muted">${t('Noch keine Online-Verkäufe in {y}.', { y: year })}</p>`}
   </section>`;
 }
 
@@ -256,20 +256,20 @@ function dac7Panel() {
 
 function expensesPanel(expenses) {
   return `<section class="panel" id="expenses">
-    <h3>Nebenkosten</h3>
-    <p class="muted small">Kartons, Klebeband, Sprit zum Flohmarkt, Plattform-Abos … Alles, was nicht zu einem einzelnen Artikel gehört.</p>
+    <h3>${t('Nebenkosten')}</h3>
+    <p class="muted small">${t('Kartons, Klebeband, Sprit zum Flohmarkt, Plattform-Abos … Alles, was nicht zu einem einzelnen Artikel gehört.')}</p>
     <form class="exp-form" id="exp-form">
-      <label>Datum<input name="date" type="date" value="${today()}" required></label>
-      <label>Kategorie<select name="category">${options(EXPENSE_CATEGORIES, 'Versandmaterial')}</select></label>
-      <label class="grow">Beschreibung<input name="description" maxlength="200" placeholder="z. B. 50 Versandkartons"></label>
-      <label>Betrag<input name="amount" inputmode="decimal" placeholder="0,00" required></label>
-      <button class="btn primary" type="submit">Hinzufügen</button>
+      <label>${t('Datum')}<input name="date" type="date" value="${today()}" required></label>
+      <label>${t('Kategorie')}<select name="category">${options(EXPENSE_CATEGORIES, 'Versandmaterial')}</select></label>
+      <label class="grow">${t('Beschreibung')}<input name="description" maxlength="200" placeholder="${t('z. B. 50 Versandkartons')}"></label>
+      <label>${t('Betrag')}<input name="amount" inputmode="decimal" placeholder="${MONEY_PH}" required></label>
+      <button class="btn primary" type="submit">${t('Hinzufügen')}</button>
     </form>
     ${expenses.length ? `<div class="table-wrap"><table class="data-table">
-      <thead><tr><th>Datum</th><th class="hide-sm">Kategorie</th><th>Beschreibung</th><th class="num">Betrag</th><th></th></tr></thead>
-      <tbody>${expenses.map((e) => `<tr><td>${fmtDate(e.date)}</td><td class="hide-sm">${esc(e.category)}</td><td>${esc(e.description)}</td>
-        <td class="num">${fmtMoney(e.amount)}</td><td><button class="icon-btn" data-exp-del="${e.id}" aria-label="Löschen">✕</button></td></tr>`).join('')}</tbody>
-    </table></div>` : '<p class="muted">Keine Nebenkosten in diesem Zeitraum.</p>'}
+      <thead><tr><th>${t('Datum')}</th><th class="hide-sm">${t('Kategorie')}</th><th>${t('Beschreibung')}</th><th class="num">${t('Betrag')}</th><th></th></tr></thead>
+      <tbody>${expenses.map((e) => `<tr><td>${fmtDate(e.date)}</td><td class="hide-sm">${esc(t(e.category))}</td><td>${esc(e.description)}</td>
+        <td class="num">${fmtMoney(e.amount)}</td><td><button class="icon-btn" data-exp-del="${e.id}" aria-label="${t('Löschen')}">✕</button></td></tr>`).join('')}</tbody>
+    </table></div>` : `<p class="muted">${t('Keine Nebenkosten in diesem Zeitraum.')}</p>`}
   </section>`;
 }
 
@@ -278,17 +278,17 @@ function wireExpenses(main) {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
     await guard(async () => {
-      const amount = parseMoney(f.amount, 'Betrag');
-      if (!amount) throw new Error('Bitte einen Betrag eintragen');
+      const amount = parseMoney(f.amount, t('Betrag'));
+      if (!amount) throw new Error(t('Bitte einen Betrag eintragen'));
       await createExpense({ date: f.date, category: f.category, description: f.description.trim(), amount });
       if (!inPeriod(f.date)) period = f.date.slice(0, 4);
       await refresh();
-      toast('Nebenkosten gespeichert');
+      toast(t('Nebenkosten gespeichert'));
     });
   });
   $$('[data-exp-del]', main).forEach((b) => b.addEventListener('click', async () => {
-    const ok = await confirmDialog('Eintrag löschen?', 'Die Nebenkosten werden entfernt.', [{ label: 'Abbrechen', value: false }, { label: 'Löschen', value: true, kind: 'danger' }]);
+    const ok = await confirmDialog(t('Eintrag löschen?'), t('Die Nebenkosten werden entfernt.'), [{ label: t('Abbrechen'), value: false }, { label: t('Löschen'), value: true, kind: 'danger' }]);
     if (!ok) return;
-    await guard(async () => { await deleteExpense(Number(b.dataset.expDel)); await refresh(); toast('Gelöscht'); });
+    await guard(async () => { await deleteExpense(Number(b.dataset.expDel)); await refresh(); toast(t('Gelöscht')); });
   }));
 }

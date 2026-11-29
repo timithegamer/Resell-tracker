@@ -2,6 +2,7 @@
 
 import { costOf, fmtMoney } from './shared.js';
 import { $, $$, esc, copyText } from './ui.js';
+import { t, lang } from './i18n.js';
 
 const PRICE_PLATFORMS = {
   'Kleidung': ['Vinted', 'eBay (verkaufte Artikel)', 'Kleinanzeigen', 'willhaben', 'Depop'],
@@ -22,14 +23,15 @@ const DEFAULT_PLATFORMS = ['eBay (verkaufte Artikel)', 'Kleinanzeigen', 'willhab
 
 function itemFacts(a) {
   return [
-    ['Bezeichnung', a.title], ['Kategorie', a.category], ['Marke', a.brand], ['Größe', a.size],
-    ['Farbe', a.color], ['Zustand', a.condition], ['Meine Notizen', a.notes],
+    [t('Bezeichnung'), a.title], [t('Kategorie'), t(a.category)], [t('Marke'), a.brand], [t('Größe'), a.size],
+    [t('Farbe'), a.color], [t('Zustand'), a.condition && t(a.condition)], [t('Meine Notizen'), a.notes],
   ].filter(([, v]) => v).map(([k, v]) => `- ${k}: ${v}`).join('\n');
 }
 
 const photoNote = (a, text) => (a.images?.length ? `\n${text}\n` : '');
 
 function listingPrompt(a) {
+  if (lang !== 'de') return listingPromptEn(a);
   return `Du bist erfahrener Reseller und schreibst Inserate für Second-Hand-Plattformen im deutschsprachigen Raum (Vinted, eBay, Kleinanzeigen, willhaben).
 
 Erstelle ein verkaufsstarkes Inserat auf Deutsch für diesen Artikel:
@@ -47,6 +49,7 @@ Wichtig: Erfinde keine Angaben (Material, Maße, Modellnummer, Echtheit), die ni
 }
 
 function pricePrompt(a) {
+  if (lang !== 'de') return pricePromptEn(a);
   const platforms = PRICE_PLATFORMS[a.category] || DEFAULT_PLATFORMS;
   return `Mach eine Preisanalyse für einen Artikel, den ich weiterverkaufen will. Markt: Deutschland und Österreich.
 
@@ -68,17 +71,74 @@ Ergebnis:
 5. 2–3 konkrete Tipps, um mehr rauszuholen (Fotos, Timing, Bundle, Saison)`;
 }
 
+// Englische Fassung: Markt ist offen (der Nutzer nennt sein Land), Plattformen international.
+const PRICE_PLATFORMS_EN = {
+  'Kleidung': ['Vinted', 'eBay (sold listings)', 'Depop', 'Facebook Marketplace'],
+  'Schuhe': ['Vinted', 'eBay (sold listings)', 'Depop', 'Facebook Marketplace'],
+  'Sneaker': ['StockX', 'GOAT', 'eBay (sold listings)', 'Grailed', 'Vinted'],
+  'Taschen & Accessoires': ['Vestiaire Collective', 'Vinted', 'eBay (sold listings)', 'The RealReal'],
+  'Schmuck & Uhren': ['Chrono24 (for watches)', 'eBay (sold listings)', 'Vestiaire Collective'],
+  'Elektronik': ['eBay (sold listings)', 'Facebook Marketplace', 'Back Market (trade-in price as a floor)'],
+  'Konsolen & Games': ['eBay (sold listings)', 'PriceCharting (reference)', 'Facebook Marketplace', 'CeX (trade-in price as a floor)'],
+  'Sammelkarten': ['Cardmarket', 'TCGplayer', 'eBay (sold listings)'],
+  'Spielzeug & LEGO': ['eBay (sold listings)', 'BrickLink (for LEGO)', 'Facebook Marketplace', 'Vinted'],
+  'Bücher & Medien': ['eBay (sold listings)', 'AbeBooks', 'Discogs (for vinyl)', 'Vinted'],
+  'Möbel & Deko': ['Facebook Marketplace', 'eBay (sold listings)', 'Pamono / 1stDibs / Etsy (for design classics)'],
+  'Sport & Outdoor': ['eBay (sold listings)', 'Facebook Marketplace', 'Vinted'],
+  'Vintage': ['Vinted', 'Depop', 'Etsy', 'eBay (sold listings)'],
+};
+const DEFAULT_PLATFORMS_EN = ['eBay (sold listings)', 'Vinted', 'Facebook Marketplace', 'Depop'];
+
+function listingPromptEn(a) {
+  return `You are an experienced reseller who writes listings for second-hand marketplaces (Vinted, eBay, Depop, Facebook Marketplace).
+
+Write a high-converting listing in English for this item:
+${itemFacts(a)}
+${photoNote(a, 'I am attaching photos. Use them for details like material, cut, pattern, logos and visible flaws.')}
+Deliver:
+1. eBay title (max. 80 characters, search-optimised: brand, model, size, colour, key features)
+2. Short title for Vinted / Depop (max. 50 characters)
+3. Description (80–150 words): honest, specific, easy to read, covering condition, special features, size/fit and a note about shipping
+4. Bullet points with the key facts for quick scanning
+5. 8–12 hashtags / search terms for Vinted and Depop
+6. Which measurements or details I should add so the listing sells better
+
+Important: do not invent details (material, measurements, model number, authenticity) that are not in my data or the photos. Mark anything missing as [please add]. Do not hide flaws, but describe them factually.`;
+}
+
+function pricePromptEn(a) {
+  const platforms = PRICE_PLATFORMS_EN[a.category] || DEFAULT_PLATFORMS_EN;
+  return `Do a price analysis for an item I want to resell. Market: [your country].
+
+Item:
+${itemFacts(a)}
+- My cost (purchase, shipping, extra costs): ${fmtMoney(costOf(a))}${a.listed_price !== null ? `\n- Currently listed at: ${fmtMoney(a.listed_price)}` : ''}
+${photoNote(a, 'Photos are attached, use them to identify the model and condition more precisely.')}
+Approach:
+- Research current prices on: ${platforms.join(', ')}.
+- Use web search if you have it. Clearly separate prices items actually SOLD for from asking prices.
+- Take condition and size into account when comparing.
+- If you have no internet access, say so clearly at the start and mark all numbers as estimates. Do not invent specific listings or links.
+
+Result:
+1. Table: platform | price range | typical sold price | seller fees | net proceeds for me | profit after my cost
+2. Which platform is best for this item and why
+3. Three prices: list price (with room to negotiate), minimum price (never sell below), quick-sale price
+4. Roughly how fast an item like this sells
+5. 2–3 concrete tips to get more out of it (photos, timing, bundle, season)`;
+}
+
 export function promptBlocks(a) {
   const blocks = [
-    ['Titel & Verkaufsbeschreibung', listingPrompt(a)],
-    ['Preisanalyse über Plattformen', pricePrompt(a)],
+    [t('Titel & Verkaufsbeschreibung'), listingPrompt(a)],
+    [t('Preisanalyse über Plattformen'), pricePrompt(a)],
   ];
   return blocks.map(([label, text]) => `
     <div class="prompt">
       <div class="prompt-head">
         <b>${label}</b>
         <div class="prompt-btns">
-          <button class="btn small primary" data-copy>Kopieren</button>
+          <button class="btn small primary" data-copy>${t('Kopieren')}</button>
           <a class="btn small" target="_blank" rel="noopener" href="https://chatgpt.com/?q=${encodeURIComponent(text)}">ChatGPT</a>
           <a class="btn small" target="_blank" rel="noopener" href="https://claude.ai/new?q=${encodeURIComponent(text)}">Claude</a>
         </div>
@@ -89,6 +149,6 @@ export function promptBlocks(a) {
 
 export function wirePrompts(root) {
   $$('.prompt', root).forEach((p) => {
-    $('[data-copy]', p).addEventListener('click', () => copyText($('textarea', p).value, 'Prompt kopiert'));
+    $('[data-copy]', p).addEventListener('click', () => copyText($('textarea', p).value, t('Prompt kopiert')));
   });
 }
