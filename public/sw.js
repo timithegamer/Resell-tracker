@@ -1,11 +1,12 @@
 // Service Worker: macht die App installierbar und startet die Oberfläche
-// auch bei schlechtem Netz. Daten kommen immer frisch von Supabase.
-const CACHE = 'resell-v4';
+// auch bei schlechtem Netz. Daten kommen frisch von Supabase oder aus IndexedDB.
+const CACHE = 'resell-v5';
 const SHELL = [
   './', 'index.html', 'styles.css', 'icon.svg', 'manifest.webmanifest',
   'vendor/supabase-2.117.1.js', 'vendor/qrcode-2.0.4.mjs',
   'js/app.js', 'js/config.js', 'js/store.js', 'js/ui.js', 'js/shared.js', 'js/inventory.js', 'js/article.js',
   'js/haul.js', 'js/stats.js', 'js/account.js', 'js/labels.js', 'js/prompts.js',
+  'js/i18n.js', 'js/i18n-en.js', 'js/local.js', 'js/demo.js',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 

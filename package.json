@@ -1,11 +1,25 @@
 {
   "name": "resell-tracker",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
-  "description": "Web-App zum Tracken von Resells: Artikel, Hauls, Gewinne und KI-Prompts. Läuft mit Supabase + Netlify.",
+  "description": "Open-source inventory and profit tracker for resellers: hauls, crosslisting, dead stock, DAC7. Runs in the browser or with Supabase + Netlify.",
   "scripts": {
     "build": "node scripts/build-config.mjs",
     "dev": "node scripts/dev.mjs"
-  }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/timithegamer/Resell-tracker"
+  },
+  "keywords": [
+    "reselling",
+    "vinted",
+    "ebay",
+    "inventory",
+    "pwa",
+    "dac7",
+    "supabase"
+  ]
 }

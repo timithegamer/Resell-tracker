@@ -31,7 +31,7 @@ if (url && url !== rawUrl.trim().replace(/\/+$/, '')) console.log(`ℹ SUPABASE_
 const key = (process.env.SUPABASE_KEY || process.env.SUPABASE_ANON_KEY || '').trim();
 
 if (!url || !key) {
-  console.warn('⚠ SUPABASE_URL oder SUPABASE_KEY fehlt. Die App zeigt einen Hinweis statt der Anmeldung.');
+  console.log('ℹ SUPABASE_URL/SUPABASE_KEY nicht gesetzt: die App läuft im lokalen Modus (ohne Konto, Daten im Browser).');
 } else if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) {
   console.warn(`⚠ SUPABASE_URL sieht ungewöhnlich aus: "${url}" (erwartet: https://xxxx.supabase.co). Baue trotzdem.`);
 }

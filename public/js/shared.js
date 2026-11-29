@@ -3,6 +3,8 @@
 // exakt dasselbe zeigt, was danach gespeichert wird.
 // Alle Geldbeträge sind ganze Cent-Beträge.
 
+import { t, locale } from './i18n.js';
+
 export const CATEGORIES = [
   'Kleidung', 'Schuhe', 'Sneaker', 'Taschen & Accessoires', 'Schmuck & Uhren',
   'Elektronik', 'Konsolen & Games', 'Sammelkarten', 'Spielzeug & LEGO',
@@ -14,11 +16,11 @@ export const CONDITIONS = [
 ];
 
 export const STATUSES = {
-  lager: 'Auf Lager',
-  gelistet: 'Online gelistet',
-  verkauft: 'Verkauft',
-  versendet: 'Versendet',
-  abgeschlossen: 'Abgeschlossen',
+  lager: t('Auf Lager'),
+  gelistet: t('Online gelistet'),
+  verkauft: t('Verkauft'),
+  versendet: t('Versendet'),
+  abgeschlossen: t('Abgeschlossen'),
 };
 
 // Ab „Verkauft“ zählt ein Artikel als verkauft (Gewinn, Auswertung, DAC7).
@@ -103,16 +105,16 @@ export function allocateHaul(haul, items) {
 
   if (total === null) {
     purchase = inputs.map((x) => x ?? 0);
-    if (missing > 0 && n > 0) note = `Kein Gesamtpreis: ${missing} Artikel ohne Einzelpreis zählen mit 0 €.`;
+    if (missing > 0 && n > 0) note = t('Kein Gesamtpreis: {n} Artikel ohne Einzelpreis zählen mit 0 €.', { n: missing });
   } else if (missing > 0 && sumGiven <= total) {
     const shares = distribute(total - sumGiven, new Array(missing).fill(1));
     let k = 0;
     purchase = inputs.map((x) => (x === null ? shares[k++] : x));
-    if (given.length) note = `${missing} Artikel ohne Preis teilen sich den Rest.`;
+    if (given.length) note = t('{n} Artikel ohne Preis teilen sich den Rest.', { n: missing });
   } else {
     purchase = distribute(total, inputs.map((x) => x ?? 0));
     if (sumGiven !== total) {
-      note = `Einzelpreise ergeben ${fmtMoney(sumGiven)}, werden anteilig auf ${fmtMoney(total)} angepasst.`;
+      note = t('Einzelpreise ergeben {a}, werden anteilig auf {b} angepasst.', { a: fmtMoney(sumGiven), b: fmtMoney(total) });
     }
   }
 
@@ -140,7 +142,7 @@ export function costOf(a) {
   return (a.purchase_price || 0) + (a.shipping_in || 0) + extraOf(a);
 }
 
-const euro = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+const euro = new Intl.NumberFormat(locale, { style: 'currency', currency: 'EUR' });
 export function fmtMoney(cents) {
   if (cents === null || cents === undefined || Number.isNaN(cents)) return '–';
   return euro.format(cents / 100);

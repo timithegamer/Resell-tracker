@@ -1,6 +1,7 @@
 // Kleine Helfer für Oberfläche, Formatierung und Dialoge.
 
 import { STATUSES } from './shared.js';
+import { t, lang, locale } from './i18n.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -14,28 +15,48 @@ export function toast(msg, kind = '') {
   toast.timer = setTimeout(() => { t.className = ''; }, kind === 'err' ? 5000 : 3200);
 }
 
-// "12,50" / "12.50" / "1.250,00 €" -> Cent. Leer -> null.
-export function parseMoney(v, label = 'Betrag') {
+// "12,50" / "12.50" / "1.250,00 €" / "1,250.00" -> Cent. Leer -> null.
+// Kommen Punkt und Komma vor, ist das letzte das Dezimalzeichen. Kommt nur
+// eins vor, gefolgt von genau drei Ziffern, entscheidet die Sprache
+// ("1.250" ist auf Deutsch 1250, "1,250" auf Englisch).
+export function parseMoney(v, label = t('Betrag')) {
   let s = String(v ?? '').replace(/[\s€]/g, '');
   if (!s) return null;
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const lc = s.lastIndexOf(',');
+  const ld = s.lastIndexOf('.');
+  let dec = null;
+  if (lc >= 0 && ld >= 0) dec = lc > ld ? ',' : '.';
+  else if (lc >= 0 || ld >= 0) {
+    const sep = lc >= 0 ? ',' : '.';
+    const parts = s.split(sep);
+    const thousands = lang === 'de' ? '.' : ',';
+    dec = parts.length > 2 || (parts[1].length === 3 && sep === thousands) ? null : sep;
+  }
+  s = s.replace(dec === ',' ? /\./g : dec === '.' ? /,/g : /[.,]/g, '');
+  if (dec) s = s.replace(dec, '.');
   const n = Number(s);
-  if (!Number.isFinite(n) || n < 0) throw new Error(`${label}: "${v}" ist kein gültiger Betrag`);
-  if (n > 100000) throw new Error(`${label}: maximal 100.000 €`);
+  if (!Number.isFinite(n) || n < 0) throw new Error(t('{label}: "{v}" ist kein gültiger Betrag', { label, v }));
+  if (n > 100000) throw new Error(t('{label}: maximal 100.000 €', { label }));
   return Math.round(n * 100);
 }
-export const moneyValue = (c) => (c === null || c === undefined ? '' : (c / 100).toFixed(2).replace('.', ','));
+export const moneyValue = (c) => {
+  if (c === null || c === undefined) return '';
+  const s = (c / 100).toFixed(2);
+  return lang === 'de' ? s.replace('.', ',') : s;
+};
+export const MONEY_PH = lang === 'de' ? '0,00' : '0.00';
 
 export function today() {
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 10);
 }
-export const fmtDate = (d) => (d ? d.slice(0, 10).split('-').reverse().join('.') : '');
+const dateFmt = new Intl.DateTimeFormat(locale, { day: '2-digit', month: lang === 'de' ? '2-digit' : 'short', year: 'numeric', timeZone: 'UTC' });
+export const fmtDate = (d) => (d ? dateFmt.format(new Date(d.slice(0, 10) + 'T00:00:00Z')) : '');
 
 export const options = (list, selected, empty) =>
   (empty !== undefined ? `<option value="">${esc(empty)}</option>` : '') +
-  list.map((v) => `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  list.map((v) => `<option value="${esc(v)}"${v === selected ? ' selected' : ''}>${esc(t(v))}</option>`).join('');
 
 export const statusOptions = (selected) =>
   Object.entries(STATUSES).map(([k, v]) => `<option value="${k}"${k === selected ? ' selected' : ''}>${v}</option>`).join('');
@@ -47,13 +68,13 @@ export function profitClass(c) {
 
 // Verkleinert ein Foto im Browser, bevor es hochgeladen wird.
 export async function resizeImage(file, max) {
-  if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) throw new Error('Bitte eine Bilddatei auswählen');
+  if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) throw new Error(t('Bitte eine Bilddatei auswählen'));
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((resolve, reject) => {
       const i = new Image();
       i.onload = () => resolve(i);
-      i.onerror = () => reject(new Error('Bild konnte nicht gelesen werden. HEIC-Fotos bitte als JPG exportieren.'));
+      i.onerror = () => reject(new Error(t('Bild konnte nicht gelesen werden. HEIC-Fotos bitte als JPG exportieren.')));
       i.src = url;
     });
     return await drawScaled(img, max);
@@ -73,7 +94,7 @@ export function drawScaled(img, max) {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
 }
 
-export async function copyText(text, msg = 'Kopiert') {
+export async function copyText(text, msg = t('Kopiert')) {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -123,7 +144,7 @@ document.addEventListener('keydown', (e) => {
 
 export function modalHead(title, sub = '') {
   return `<div class="modal-head"><div><h2>${title}</h2>${sub ? `<p class="muted">${sub}</p>` : ''}</div>
-    <button class="icon-btn" data-close aria-label="Schließen">✕</button></div>`;
+    <button class="icon-btn" data-close aria-label="${t('Schließen')}">✕</button></div>`;
 }
 
 export function confirmDialog(title, text, buttons) {
@@ -141,7 +162,7 @@ export async function guard(fn) {
     return await fn();
   } catch (e) {
     console.error(e);
-    toast(e.message || 'Da ist was schiefgegangen', 'err');
+    toast(e.message || t('Da ist was schiefgegangen'), 'err');
     return undefined;
   }
 }

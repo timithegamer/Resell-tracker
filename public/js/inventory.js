@@ -3,6 +3,7 @@
 import { CATEGORIES, STATUSES, profitOf, costOf, fmtMoney, fmtArticleNo, ageDays, ageLevel, isSold } from './shared.js';
 import { state, haulById, hydrateImages } from './store.js';
 import { $, $$, esc, profitClass, statusOptions, options } from './ui.js';
+import { t, locale } from './i18n.js';
 import { articleDetail, articleForm } from './article.js';
 import { haulForm } from './haul.js';
 import { labelPicker } from './labels.js';
@@ -37,12 +38,12 @@ function statsHtml(s) {
   const roi = s.soldCost > 0 ? Math.round((s.profit / s.soldCost) * 100) : null;
   return `
   <section class="stats">
-    <div class="stat"><span>Auf Lager</span><strong>${s.stock}</strong><small>Warenwert ${fmtMoney(s.stockValue)}</small></div>
-    <div class="stat"><span>Verkauft</span><strong>${s.sold}</strong><small>Umsatz ${fmtMoney(s.revenue)}</small></div>
-    <div class="stat"><span>Gewinn realisiert</span><strong class="${profitClass(s.profit)}">${fmtMoney(s.profit)}</strong>
-      <small>${s.sold === 0 ? 'noch nichts verkauft' : `${roi === null ? '' : `ROI ${roi} % · `}Ø ${fmtMoney(Math.round(s.profit / s.sold))}/Artikel`}</small></div>
+    <div class="stat"><span>${t('Auf Lager')}</span><strong>${s.stock}</strong><small>${t('Warenwert {v}', { v: fmtMoney(s.stockValue) })}</small></div>
+    <div class="stat"><span>${t('Verkauft')}</span><strong>${s.sold}</strong><small>${t('Umsatz {v}', { v: fmtMoney(s.revenue) })}</small></div>
+    <div class="stat"><span>${t('Gewinn realisiert')}</span><strong class="${profitClass(s.profit)}">${fmtMoney(s.profit)}</strong>
+      <small>${s.sold === 0 ? t('noch nichts verkauft') : `${roi === null ? '' : `ROI ${roi} % · `}${t('Ø {v}/Artikel', { v: fmtMoney(Math.round(s.profit / s.sold)) })}`}</small></div>
     <button class="stat stat-btn" data-special="ladenhueter" ${s.stale ? '' : 'disabled'}>
-      <span>Ladenhüter (60+ Tage)</span><strong>${s.stale}</strong><small>${s.stale ? `${fmtMoney(s.staleValue)} gebunden · anzeigen` : 'alles frisch'}</small>
+      <span>${t('Ladenhüter (60+ Tage)')}</span><strong>${s.stale}</strong><small>${s.stale ? t('{v} gebunden · anzeigen', { v: fmtMoney(s.staleValue) }) : t('alles frisch')}</small>
     </button>
   </section>`;
 }
@@ -53,23 +54,27 @@ export function renderInventory(main) {
   const toShip = state.articles.filter((a) => a.status === 'verkauft');
   main.innerHTML = `
     ${statsHtml(computeStats(state.articles))}
-    ${delist.length ? `<button class="banner warn" data-special="loeschen"><b>⚠ ${delist.length} verkaufte${delist.length === 1 ? 'r Artikel ist' : ' Artikel sind'} noch auf anderen Plattformen online.</b>
-      <span>Dort löschen, sonst verkaufst du doppelt. Anzeigen →</span></button>` : ''}
-    ${toShip.length ? `<button class="banner info" data-special="versenden"><b>📦 ${toShip.length} verkaufte${toShip.length === 1 ? 'r Artikel wartet' : ' Artikel warten'} auf den Versand.</b>
-      <span>Anzeigen →</span></button>` : ''}
+    ${delist.length ? `<button class="banner warn" data-special="loeschen"><b>⚠ ${delist.length === 1
+      ? t('1 verkaufter Artikel ist noch auf anderen Plattformen online.')
+      : t('{n} verkaufte Artikel sind noch auf anderen Plattformen online.', { n: delist.length })}</b>
+      <span>${t('Dort löschen, sonst verkaufst du doppelt. Anzeigen →')}</span></button>` : ''}
+    ${toShip.length ? `<button class="banner info" data-special="versenden"><b>📦 ${toShip.length === 1
+      ? t('1 verkaufter Artikel wartet auf den Versand.')
+      : t('{n} verkaufte Artikel warten auf den Versand.', { n: toShip.length })}</b>
+      <span>${t('Anzeigen →')}</span></button>` : ''}
     <section class="toolbar">
-      <input type="search" id="f-q" placeholder="Suchen: Titel, Marke, Nr, Käufer, Sendungsnr …" value="${esc(f.q)}">
-      <select id="f-status"><option value="">Alle Status</option>${statusOptions(f.status)}</select>
-      <select id="f-category">${options(CATEGORIES, f.category, 'Alle Kategorien')}</select>
+      <input type="search" id="f-q" placeholder="${t('Suchen: Titel, Marke, Nr, Käufer, Sendungsnr …')}" value="${esc(f.q)}">
+      <select id="f-status"><option value="">${t('Alle Status')}</option>${statusOptions(f.status)}</select>
+      <select id="f-category">${options(CATEGORIES, f.category, t('Alle Kategorien'))}</select>
       <select id="f-special">
         ${[['', 'Kein Sonderfilter'], ['versenden', 'Noch versenden'], ['unterwegs', 'Unterwegs (versendet)'], ['ladenhueter', 'Ladenhüter (60+ Tage)'], ['loeschen', 'Noch woanders löschen'], ['ohne-bild', 'Ohne Foto'], ['ohne-preis', 'Ohne Angebotspreis']]
-          .map(([k, v]) => `<option value="${k}"${k === f.special ? ' selected' : ''}>${v}</option>`).join('')}
+          .map(([k, v]) => `<option value="${k}"${k === f.special ? ' selected' : ''}>${t(v)}</option>`).join('')}
       </select>
       <select id="f-sort">
         ${[['neu', 'Neueste zuerst'], ['alt', 'Älteste zuerst'], ['lagerdauer', 'Längste Lagerdauer'], ['gewinn', 'Höchster Gewinn'], ['ek', 'Höchster Einkauf'], ['titel', 'Titel A–Z']]
-          .map(([k, v]) => `<option value="${k}"${k === f.sort ? ' selected' : ''}>${v}</option>`).join('')}
+          .map(([k, v]) => `<option value="${k}"${k === f.sort ? ' selected' : ''}>${t(v)}</option>`).join('')}
       </select>
-      <button class="btn" id="labels">QR-Etiketten</button>
+      <button class="btn" id="labels">${t('QR-Etiketten')}</button>
     </section>
     <p class="muted small" id="list-count"></p>
     <section id="list" class="list"></section>`;
@@ -113,7 +118,7 @@ function filteredArticles() {
     lagerdauer: (a, b) => age(b) - age(a),
     gewinn: (a, b) => (profitOf(b) ?? -Infinity) - (profitOf(a) ?? -Infinity),
     ek: (a, b) => costOf(b) - costOf(a),
-    titel: (a, b) => a.title.localeCompare(b.title, 'de'),
+    titel: (a, b) => a.title.localeCompare(b.title, locale),
   }[f.sort];
   return list.sort(by);
 }
@@ -121,28 +126,28 @@ function filteredArticles() {
 export function thumb(a, cls = 'thumb') {
   return a.images?.length
     ? `<img class="${cls}" data-img="${esc(a.images[0])}" data-thumb alt="" loading="lazy">`
-    : `<div class="${cls} placeholder">${esc(a.category.slice(0, 2))}</div>`;
+    : `<div class="${cls} placeholder">${esc(t(a.category).slice(0, 2))}</div>`;
 }
-
-const AGE_LABEL = ['', 'seit', 'Ladenhüter', 'Ladenhüter'];
 
 export function ageChip(a) {
   if (isSold(a)) return '';
   const d = ageDays(a);
   const lvl = ageLevel(d);
-  if (lvl === 0) return `<span class="age">${d} T.</span>`;
-  return `<span class="age lvl${lvl}" title="${d} Tage auf Lager">${lvl >= 2 ? '⏳ ' : ''}${AGE_LABEL[lvl]} ${d} T.</span>`;
+  const days = t('{n} T.', { n: d });
+  if (lvl === 0) return `<span class="age">${days}</span>`;
+  const label = lvl === 1 ? t('seit') : t('Ladenhüter');
+  return `<span class="age lvl${lvl}" title="${t('{n} Tage auf Lager', { n: d })}">${lvl >= 2 ? '⏳ ' : ''}${label} ${days}</span>`;
 }
 
 export function articleRow(a) {
   const p = profitOf(a);
   const haul = a.haul_id ? haulById(a.haul_id) : null;
-  const meta = [a.category, a.brand, a.size && `Gr. ${a.size}`, a.location && `📦 ${a.location}`, haul && `Haul: ${haul.name}`]
+  const meta = [t(a.category), a.brand, a.size && t('Gr. {s}', { s: a.size }), a.location && `📦 ${a.location}`, haul && t('Haul: {name}', { name: haul.name })]
     .filter(Boolean).map(esc).join(' · ');
   const online = !isSold(a) && a.listings?.length ? `<span class="chips-mini">${a.listings.map((l) => `<i>${esc(l)}</i>`).join('')}</span>` : '';
-  const delist = needsDelisting(a) ? `<span class="age lvl3">⚠ noch auf ${a.listings.map(esc).join(', ')} löschen</span>` : '';
-  const ship = a.status === 'verkauft' ? `<span class="age ship">📦 noch versenden${a.buyer ? ` an ${esc(a.buyer)}` : ''}</span>`
-    : a.status === 'versendet' ? `<span class="age">unterwegs${a.buyer ? ` zu ${esc(a.buyer)}` : ''}</span>` : '';
+  const delist = needsDelisting(a) ? `<span class="age lvl3">⚠ ${t('noch auf {p} löschen', { p: a.listings.map(esc).join(', ') })}</span>` : '';
+  const ship = a.status === 'verkauft' ? `<span class="age ship">📦 ${a.buyer ? t('noch versenden an {b}', { b: esc(a.buyer) }) : t('noch versenden')}</span>`
+    : a.status === 'versendet' ? `<span class="age">${a.buyer ? t('unterwegs zu {b}', { b: esc(a.buyer) }) : t('unterwegs')}</span>` : '';
   return `
   <button class="row" data-id="${a.id}">
     ${thumb(a)}
@@ -152,9 +157,9 @@ export function articleRow(a) {
       <div class="row-tags">${ageChip(a)}${online}${ship}${delist}</div>
     </div>
     <div class="row-nums">
-      <div><span>EK</span>${fmtMoney(costOf(a))}</div>
-      <div><span>${isSold(a) ? 'VK' : 'Preis'}</span>${fmtMoney(isSold(a) ? a.sale_price : a.listed_price)}</div>
-      <div><span>Gewinn</span><b class="${profitClass(p)}">${fmtMoney(p)}</b></div>
+      <div><span>${t('EK')}</span>${fmtMoney(costOf(a))}</div>
+      <div><span>${isSold(a) ? t('VK') : t('Preis')}</span>${fmtMoney(isSold(a) ? a.sale_price : a.listed_price)}</div>
+      <div><span>${t('Gewinn')}</span><b class="${profitClass(p)}">${fmtMoney(p)}</b></div>
     </div>
     <span class="badge ${a.status}">${STATUSES[a.status]}</span>
   </button>`;
@@ -165,9 +170,9 @@ function renderList() {
   if (!el) return;
   if (state.articles.length === 0) {
     $('#list-count').textContent = '';
-    el.innerHTML = `<div class="empty"><h3>Noch keine Artikel</h3>
-      <p>Mehrere Teile auf einmal gekauft? Dann nimm <b>„+ Haul hinzufügen“</b>. Dort verteilst du Gesamtpreis und Versand automatisch auf alle Teile.</p>
-      <div class="empty-actions"><button class="btn primary" data-empty="haul">+ Haul hinzufügen</button><button class="btn" data-empty="article">+ Einzelnen Artikel</button></div></div>`;
+    el.innerHTML = `<div class="empty"><h3>${t('Noch keine Artikel')}</h3>
+      <p>${t('Mehrere Teile auf einmal gekauft? Dann nimm <b>„+ Haul hinzufügen“</b>. Dort verteilst du Gesamtpreis und Versand automatisch auf alle Teile.')}</p>
+      <div class="empty-actions"><button class="btn primary" data-empty="haul">${t('+ Haul hinzufügen')}</button><button class="btn" data-empty="article">${t('+ Einzelnen Artikel')}</button></div></div>`;
     $('[data-empty=haul]', el).addEventListener('click', () => haulForm());
     $('[data-empty=article]', el).addEventListener('click', () => articleForm());
     return;
@@ -175,13 +180,13 @@ function renderList() {
   const list = filteredArticles();
   const filtered = list.length !== state.articles.length;
   $('#list-count').innerHTML = filtered
-    ? `${list.length} von ${state.articles.length} Artikeln · <button class="linkish" id="reset-filter">Filter zurücksetzen</button>`
-    : `${list.length} Artikel`;
+    ? `${t('{a} von {b} Artikeln', { a: list.length, b: state.articles.length })} · <button class="linkish" id="reset-filter">${t('Filter zurücksetzen')}</button>`
+    : t('{n} Artikel', { n: list.length });
   $('#reset-filter')?.addEventListener('click', () => {
     Object.assign(filter, { q: '', status: '', category: '', special: '', sort: 'neu' });
     renderInventory($('#main'));
   });
-  el.innerHTML = list.length ? list.map(articleRow).join('') : '<p class="muted center">Keine Artikel für diesen Filter.</p>';
+  el.innerHTML = list.length ? list.map(articleRow).join('') : `<p class="muted center">${t('Keine Artikel für diesen Filter.')}</p>`;
   $$('.row', el).forEach((r) => r.addEventListener('click', () => articleDetail(Number(r.dataset.id))));
   hydrateImages(el);
 }
